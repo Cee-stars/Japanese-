@@ -1,0 +1,943 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>文の骨組みと言い換え</title>
+<meta name="claude:search" content="日本語の文を文節ごとにタップして、主題・主語・述語・目的語・修飾語・接続語の役割に色分けしていく文法練習アプリ。もうひとつのモードでは「遅番で入れない」のような日本語を、分解・やさしい日本語・中身の説明・英語の4段階で言い換える練習ができる。縦に並んだカード型の画面で、藍色と朱色の注釈が国語の問題集のように見える。日本語文法ドリル、パラフレーズ練習、英作文の前段階トレーニング。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=Zen+Old+Mincho:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* 画面の考え方: 国語の問題集の「書き込みページ」。文節の上に色の注釈がつく縦一列のカード。 */
+:root{
+  --paper:#eceff4;
+  --surface:#ffffff;
+  --surface-2:#f5f8fa;
+  --ink:#141c26;
+  --ink-2:#5a6775;
+  --ink-3:#8a95a2;
+  --line:#d4dbe3;
+  --line-2:#e6ebf0;
+  --ai:#165e83;          /* 藍 — 操作の色 */
+  --ai-soft:#e4eef4;
+  --ok:#2d6a4f;
+  --ng:#b03030;
+  --r-topic:#7a4fa8;     /* 主題 */
+  --r-subj:#1f5fa8;      /* 主語 */
+  --r-pred:#c0392b;      /* 述語 */
+  --r-obj:#0f766e;       /* 目的語 */
+  --r-mod:#8f6400;       /* 修飾語 */
+  --r-conj:#4a6b2a;      /* 接続語 */
+  --font-display:"Zen Old Mincho", "Hiragino Mincho ProN", "Yu Mincho", serif;
+  --font-body:"Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", system-ui, sans-serif;
+  --radius:10px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#11161d;
+    --surface:#19202a;
+    --surface-2:#1f2733;
+    --ink:#e8edf3;
+    --ink-2:#a2aebb;
+    --ink-3:#77838f;
+    --line:#2e3845;
+    --line-2:#262f3a;
+    --ai:#6fb6da;
+    --ai-soft:#1d3240;
+    --ok:#6fcf9a;
+    --ng:#f08a8a;
+    --r-topic:#c3a0e8;
+    --r-subj:#7eb4ea;
+    --r-pred:#f08f84;
+    --r-obj:#5fc2b5;
+    --r-mod:#e0b659;
+    --r-conj:#a8ce7e;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#11161d; --surface:#19202a; --surface-2:#1f2733;
+  --ink:#e8edf3; --ink-2:#a2aebb; --ink-3:#77838f;
+  --line:#2e3845; --line-2:#262f3a;
+  --ai:#6fb6da; --ai-soft:#1d3240; --ok:#6fcf9a; --ng:#f08a8a;
+  --r-topic:#c3a0e8; --r-subj:#7eb4ea; --r-pred:#f08f84;
+  --r-obj:#5fc2b5; --r-mod:#e0b659; --r-conj:#a8ce7e;
+  color-scheme: dark;
+}
+
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--paper);
+  color:var(--ink);
+  font-family:var(--font-body);
+  font-size:16px;
+  line-height:1.75;
+  -webkit-text-size-adjust:100%;
+}
+h1,h2,h3{font-family:var(--font-display);font-weight:700;text-wrap:balance;line-height:1.4;margin:0}
+button{font-family:inherit;font-size:inherit;color:inherit;cursor:pointer}
+textarea,input{font-family:inherit;font-size:16px;color:inherit}
+:focus-visible{outline:2px solid var(--ai);outline-offset:2px}
+@media (prefers-reduced-motion: reduce){*{transition:none !important;animation:none !important}}
+
+/* ── 枠組み ── */
+.wrap{max-width:760px;margin:0 auto;padding:0 16px 72px}
+header.top{
+  position:sticky;top:0;z-index:20;
+  background:color-mix(in srgb, var(--paper) 92%, transparent);
+  backdrop-filter:saturate(1.4) blur(8px);
+  border-bottom:1px solid var(--line);
+}
+.top-inner{max-width:760px;margin:0 auto;padding:10px 16px 0}
+.brand{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.brand h1{font-size:19px;letter-spacing:.02em}
+.brand .sub{font-size:12px;color:var(--ink-3)}
+nav.tabs{display:flex;gap:2px;margin-top:8px;overflow-x:auto;scrollbar-width:none}
+nav.tabs::-webkit-scrollbar{display:none}
+nav.tabs button{
+  flex:0 0 auto;background:none;border:0;padding:8px 12px 10px;
+  color:var(--ink-2);font-size:14px;font-weight:500;
+  border-bottom:2px solid transparent;white-space:nowrap;
+}
+nav.tabs button[aria-selected="true"]{color:var(--ai);border-bottom-color:var(--ai);font-weight:700}
+nav.tabs .count{
+  display:inline-block;min-width:18px;margin-left:5px;padding:0 5px;
+  background:var(--ai);color:var(--surface);border-radius:9px;
+  font-size:11px;line-height:17px;font-weight:700;vertical-align:1px;
+}
+nav.tabs .count:empty, nav.tabs .count[hidden]{display:none}
+
+.view[hidden]{display:none}
+.card{
+  background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+  padding:18px 16px;margin-top:14px;
+}
+.card.flat{background:var(--surface-2)}
+.card h2{font-size:17px;margin-bottom:6px}
+.card h3{font-size:15px;margin-bottom:4px}
+.meta{font-size:12.5px;color:var(--ink-3);display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.meta .dot{color:var(--line)}
+p{margin:.55em 0}
+.lede{color:var(--ink-2);font-size:14.5px}
+
+/* ── ボタン ── */
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row.end{justify-content:flex-end}
+.btn{
+  background:var(--surface);border:1px solid var(--line);border-radius:8px;
+  padding:9px 15px;font-weight:500;font-size:14.5px;
+}
+.btn:hover{border-color:var(--ai);color:var(--ai)}
+.btn.primary{background:var(--ai);border-color:var(--ai);color:#fff}
+.btn.primary:hover{filter:brightness(1.1);color:#fff}
+.btn.ghost{background:none;border-color:transparent;color:var(--ink-2);padding-inline:8px}
+.btn.ghost:hover{color:var(--ai)}
+.btn:disabled{opacity:.4;cursor:default}
+.btn:disabled:hover{border-color:var(--line);color:inherit}
+
+/* ── 文節の色分け ── */
+.rolebar{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 2px}
+.rolebar .rb{
+  border:1px solid var(--line);background:var(--surface);border-radius:999px;
+  padding:5px 12px;font-size:13.5px;font-weight:700;
+  display:inline-flex;align-items:center;gap:6px;
+}
+.rolebar .rb .swatch{width:9px;height:9px;border-radius:50%;background:currentColor;flex:0 0 auto}
+.rolebar .rb[aria-pressed="true"]{color:#fff;border-color:transparent}
+.rolebar .rb[aria-pressed="true"] .swatch{background:#fff}
+.rolebar .rb[data-role="主題"]{color:var(--r-topic)}
+.rolebar .rb[data-role="主語"]{color:var(--r-subj)}
+.rolebar .rb[data-role="述語"]{color:var(--r-pred)}
+.rolebar .rb[data-role="目的語"]{color:var(--r-obj)}
+.rolebar .rb[data-role="修飾語"]{color:var(--r-mod)}
+.rolebar .rb[data-role="接続語"]{color:var(--r-conj)}
+.rolebar .rb[data-role="主題"][aria-pressed="true"]{color:#fff;background:var(--r-topic)}
+.rolebar .rb[data-role="主語"][aria-pressed="true"]{color:#fff;background:var(--r-subj)}
+.rolebar .rb[data-role="述語"][aria-pressed="true"]{color:#fff;background:var(--r-pred)}
+.rolebar .rb[data-role="目的語"][aria-pressed="true"]{color:#fff;background:var(--r-obj)}
+.rolebar .rb[data-role="修飾語"][aria-pressed="true"]{color:#fff;background:var(--r-mod)}
+.rolebar .rb[data-role="接続語"][aria-pressed="true"]{color:#fff;background:var(--r-conj)}
+
+.sentence{
+  display:flex;flex-wrap:wrap;gap:4px 2px;
+  margin:18px 0 14px;padding:14px 10px 10px;
+  background:var(--surface-2);border-radius:8px;
+}
+.chunk{
+  background:none;border:0;padding:0 6px 6px;
+  display:flex;flex-direction:column;align-items:center;gap:1px;
+  border-bottom:3px solid var(--line-2);border-radius:3px 3px 0 0;
+}
+.chunk .lab{
+  font-size:11px;font-weight:700;line-height:15px;min-height:15px;
+  letter-spacing:.04em;color:var(--ink-3);
+}
+.chunk .tx{font-size:21px;font-family:var(--font-display);line-height:1.5}
+.chunk[data-set="主題"]{border-bottom-color:var(--r-topic)} .chunk[data-set="主題"] .lab{color:var(--r-topic)}
+.chunk[data-set="主語"]{border-bottom-color:var(--r-subj)}  .chunk[data-set="主語"] .lab{color:var(--r-subj)}
+.chunk[data-set="述語"]{border-bottom-color:var(--r-pred)}  .chunk[data-set="述語"] .lab{color:var(--r-pred)}
+.chunk[data-set="目的語"]{border-bottom-color:var(--r-obj)} .chunk[data-set="目的語"] .lab{color:var(--r-obj)}
+.chunk[data-set="修飾語"]{border-bottom-color:var(--r-mod)} .chunk[data-set="修飾語"] .lab{color:var(--r-mod)}
+.chunk[data-set="接続語"]{border-bottom-color:var(--r-conj)}.chunk[data-set="接続語"] .lab{color:var(--r-conj)}
+.chunk .mark{font-size:12px;line-height:14px;min-height:0}
+.chunk[data-judge="ok"] .mark{color:var(--ok)}
+.chunk[data-judge="ng"] .mark{color:var(--ng)}
+.chunk[data-judge="ng"]{background:color-mix(in srgb, var(--ng) 10%, transparent)}
+
+.omit{
+  display:inline-flex;align-items:center;gap:7px;
+  border:1px dashed var(--line);border-radius:8px;padding:7px 12px;
+  background:var(--surface);font-size:13.5px;color:var(--ink-2);font-weight:500;
+}
+.omit[aria-pressed="true"]{border-style:solid;border-color:var(--r-subj);color:var(--r-subj);background:color-mix(in srgb, var(--r-subj) 9%, var(--surface))}
+
+/* ── 解説 ── */
+.explain{margin-top:14px;border-top:1px solid var(--line-2);padding-top:12px}
+.explain ul{list-style:none;margin:0;padding:0}
+.explain li{padding:7px 0;border-bottom:1px solid var(--line-2);font-size:14px;display:flex;gap:10px}
+.explain li:last-child{border-bottom:0}
+.explain .w{font-family:var(--font-display);font-size:16px;flex:0 0 auto;min-width:5.5em;max-width:42%}
+.explain .pos{font-size:12px;color:var(--ink-3);display:block}
+.tip{
+  margin-top:12px;padding:12px 14px;border-left:3px solid var(--ai);
+  background:var(--ai-soft);border-radius:0 8px 8px 0;font-size:14px;
+}
+.tip strong{font-family:var(--font-display)}
+
+.rules{font-size:13.5px}
+.rules table{width:100%;border-collapse:collapse}
+.rules th,.rules td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line-2);vertical-align:top}
+.rules th{width:5.5em;font-weight:700;white-space:nowrap}
+.rules tr:last-child td,.rules tr:last-child th{border-bottom:0}
+.k{font-family:var(--font-display);background:var(--surface-2);border-radius:4px;padding:1px 5px}
+
+/* ── 言い換え ── */
+.steps{display:flex;gap:4px;margin:12px 0 2px}
+.steps .st{
+  flex:1;text-align:center;font-size:11.5px;font-weight:700;color:var(--ink-3);
+  padding:5px 2px 7px;border-bottom:3px solid var(--line-2);letter-spacing:.02em;
+}
+.steps .st[data-state="now"]{color:var(--ai);border-bottom-color:var(--ai)}
+.steps .st[data-state="done"]{color:var(--ok);border-bottom-color:var(--ok)}
+.topic-big{font-family:var(--font-display);font-size:27px;line-height:1.45;margin:6px 0 2px}
+.prompt{font-size:15px;margin:12px 0 8px}
+textarea{
+  width:100%;min-height:92px;padding:11px 12px;border:1px solid var(--line);
+  border-radius:8px;background:var(--surface-2);line-height:1.7;resize:vertical;
+}
+textarea:focus{background:var(--surface)}
+.model{margin-top:12px;padding:13px 14px;background:var(--surface-2);border-radius:8px;border:1px solid var(--line-2)}
+.model .h{font-size:11.5px;font-weight:700;letter-spacing:.08em;color:var(--ink-3);margin-bottom:5px}
+.model .a{font-family:var(--font-display);font-size:17.5px;line-height:1.6}
+.model .a + .a{margin-top:6px;padding-top:6px;border-top:1px dotted var(--line)}
+.checklist{margin-top:11px;display:flex;flex-direction:column;gap:3px}
+.checklist label{display:flex;gap:9px;align-items:flex-start;font-size:14px;cursor:pointer;padding:3px 0}
+.checklist input{margin:5px 0 0;accent-color:var(--ai);width:16px;height:16px;flex:0 0 auto}
+.tech{margin-top:12px;font-size:13.5px;color:var(--ink-2)}
+.tech b{color:var(--ink)}
+
+/* ── 復習・記録 ── */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:12px}
+.stat{background:var(--surface-2);border-radius:8px;padding:12px 13px}
+.stat .n{font-family:var(--font-display);font-size:26px;line-height:1.2;font-variant-numeric:tabular-nums}
+.stat .l{font-size:12px;color:var(--ink-3);margin-top:1px}
+.duelist{list-style:none;margin:10px 0 0;padding:0}
+.duelist li{
+  display:flex;justify-content:space-between;gap:12px;align-items:center;
+  padding:9px 0;border-bottom:1px solid var(--line-2);font-size:14.5px;
+}
+.duelist li:last-child{border-bottom:0}
+.duelist .when{font-size:12px;color:var(--ink-3);white-space:nowrap;font-variant-numeric:tabular-nums}
+.empty{color:var(--ink-3);font-size:14px;padding:8px 0}
+.boxes{display:flex;gap:5px;margin-top:10px;align-items:flex-end}
+.boxes .b{flex:1;text-align:center;font-size:11px;color:var(--ink-3)}
+.boxes .bar{background:var(--ai);border-radius:3px 3px 0 0;min-height:3px;margin-bottom:4px}
+
+/* ── 根拠 ── */
+.refs{list-style:none;margin:8px 0 0;padding:0;counter-reset:r}
+.refs li{position:relative;padding:14px 0 14px 34px;border-bottom:1px solid var(--line-2)}
+.refs li:last-child{border-bottom:0}
+.refs li::before{
+  counter-increment:r;content:counter(r);
+  position:absolute;left:0;top:16px;width:22px;height:22px;border-radius:50%;
+  background:var(--ai-soft);color:var(--ai);font-size:12px;font-weight:700;
+  display:grid;place-items:center;font-variant-numeric:tabular-nums;
+}
+.refs .cite{font-size:13px;color:var(--ink-2)}
+.refs .says{font-size:14.5px;margin:3px 0 4px}
+.refs .uses{font-size:13.5px;color:var(--ink-2)}
+.refs .uses b{color:var(--ai);font-weight:700}
+a{color:var(--ai);text-decoration-thickness:1px;text-underline-offset:2px}
+.caveat{font-size:13px;color:var(--ink-3);margin-top:4px}
+footer{margin-top:26px;padding-top:14px;border-top:1px solid var(--line);font-size:12.5px;color:var(--ink-3)}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-inner">
+    <div class="brand">
+      <h1>文の骨組みと言い換え</h1>
+      <span class="sub">日本語を分解する → 英語に渡す</span>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button role="tab" id="tab-learn" aria-selected="true" aria-controls="view-learn">文を分解する</button>
+      <button role="tab" id="tab-say" aria-selected="false" aria-controls="view-say">言い換える</button>
+      <button role="tab" id="tab-review" aria-selected="false" aria-controls="view-review">復習<span class="count" id="due-count" hidden></span></button>
+      <button role="tab" id="tab-why" aria-selected="false" aria-controls="view-why">根拠</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- ══ 文を分解する ══ -->
+  <section class="view" id="view-learn" role="tabpanel" aria-labelledby="tab-learn">
+    <div class="card">
+      <div class="meta">
+        <span id="g-progress">1 / 18</span><span class="dot">·</span>
+        <span id="g-level">やさしい</span><span class="dot">·</span>
+        <span id="g-mode-note">ぜんぶの文</span>
+      </div>
+      <div class="rolebar" id="brushes"></div>
+      <div class="sentence" id="sentence" aria-label="文節。役割を選んでからタップしてください"></div>
+      <div class="row">
+        <button class="omit" id="omit-btn" aria-pressed="false">
+          <span>主語が省略されている</span>
+        </button>
+      </div>
+      <div class="row" style="margin-top:14px">
+        <button class="btn primary" id="g-check">答え合わせ</button>
+        <button class="btn" id="g-hint">ヒント</button>
+        <button class="btn ghost" id="g-next" style="margin-left:auto">つぎの文 →</button>
+      </div>
+      <div id="g-hintbox" hidden></div>
+      <div class="explain" id="g-explain" hidden></div>
+    </div>
+
+    <div class="card flat rules">
+      <h3>見分けかた（この順でやる）</h3>
+      <table>
+        <tr><th>① 述語</th><td><b>文末</b>を見る。「どうする・どんなだ・何だ」にあたるところ。動詞とはかぎらず、形容詞（寒い）や「名詞＋だ・です」（中学生だ）も述語になる。</td></tr>
+        <tr><th>② 主題</th><td><span class="k">は</span>がついているところ。「それについて言えば」の部分。<b>主語とはかぎらない</b>（例：明日<u>は</u>／遅番で／入れません ＝「明日」は働く人ではない）。</td></tr>
+        <tr><th>③ 主語</th><td><span class="k">が</span>がついているところ。述語の動作主・状態主。述語に「だれが？ 何が？」と聞いて出てくるもの。</td></tr>
+        <tr><th>④ 目的語</th><td><span class="k">を</span>がついているところ。述語に「何を？」と聞いて出てくるもの。</td></tr>
+        <tr><th>⑤ 修飾語</th><td><span class="k">に</span><span class="k">で</span><span class="k">と</span><span class="k">から</span><span class="k">まで</span>や、副詞（とても）・連体修飾（母が作った）。いつ・どこで・どのように。</td></tr>
+        <tr><th>⑥ 接続語</th><td><span class="k">ので</span><span class="k">から</span><span class="k">が</span><span class="k">けれど</span>や「しかし・だから」。前とうしろをつなぐところ。</td></tr>
+      </table>
+      <div class="tip" style="margin-top:14px">
+        <strong>「名詞」と「主語」は別の話</strong><br>
+        名詞・動詞・形容詞・助詞は<b>単語の種類（品詞）</b>。主語・述語・目的語は<b>文の中での役割（成分）</b>。だから「弁当」はいつでも名詞だけれど、「弁当<u>を</u>食べた」では目的語、「弁当<u>が</u>ある」では主語になる。混ざって見えるのは、2つの別々のラベルを1つだと思っているから。答え合わせのあとに両方を並べて出します。
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ 言い換える ══ -->
+  <section class="view" id="view-say" role="tabpanel" aria-labelledby="tab-say" hidden>
+    <div class="card">
+      <div class="meta">
+        <span id="p-progress">1 / 14</span><span class="dot">·</span>
+        <span id="p-scene"></span>
+      </div>
+      <div class="topic-big" id="p-topic"></div>
+      <div class="steps" id="p-steps"></div>
+      <p class="prompt" id="p-prompt"></p>
+      <textarea id="p-input" placeholder="ここに自分のことばで書く。うまくなくていい。"></textarea>
+      <div class="row" style="margin-top:10px">
+        <button class="btn primary" id="p-reveal">書けた → 見本を見る</button>
+        <button class="btn ghost" id="p-skip">とばす</button>
+        <button class="btn ghost" id="p-next" style="margin-left:auto">つぎのお題 →</button>
+      </div>
+      <div id="p-answer" hidden></div>
+    </div>
+
+    <div class="card flat">
+      <h3>行きづまったときに使う手</h3>
+      <p class="lede">言いたい語がそのまま出てこないときは、下のどれかに逃がす。研究では、この中でも「近い語で代用」と「説明してしまう」の2つが、訓練する価値が高いとされています（根拠タブ ④）。</p>
+      <ul class="explain" style="border-top:0;padding-top:4px">
+        <li><span class="w">近い語で代用</span><span>完全に同じでなくていいので、いちばん近い既知の語を当てる。<br><span class="pos">遅番 → the late shift ／ 微妙 → not great</span></span></li>
+        <li><span class="w">説明に開く</span><span>一語をあきらめて、関係文や前置詞句で説明する。<br><span class="pos">遅番 → the shift that starts in the afternoon</span></span></li>
+        <li><span class="w">上位語に上げる</span><span>細かい語を、より大きなくくりの語に。<br><span class="pos">遅番 → evening work ／ 把握しました → I understand</span></span></li>
+        <li><span class="w">組み立て直す</span><span>その語を使わずに済む文型に替える。<br><span class="pos">入れない → I'm not available ／ 目処が立たない → I can't say when</span></span></li>
+        <li><span class="w">2文に割る</span><span>1文に詰めこまず、短い文を2つ並べる。<br><span class="pos">熱があるので早退させてください → I have a fever. Could I go home early?</span></span></li>
+        <li><span class="w">主語を立てる</span><span>日本語で消えている人を、英語では必ず置く。I / you / we / it のどれか。</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ══ 復習 ══ -->
+  <section class="view" id="view-review" role="tabpanel" aria-labelledby="tab-review" hidden>
+    <div class="card">
+      <h2>今日の復習</h2>
+      <p class="lede">まちがえた文は翌日に、できた文はだんだん間隔をあけて戻ってきます。間隔をあけたほうが、あとまで残ります（根拠タブ ⑤）。</p>
+      <ul class="duelist" id="due-list"></ul>
+      <div class="row" style="margin-top:14px">
+        <button class="btn primary" id="start-review">復習をはじめる</button>
+        <button class="btn ghost" id="review-all">ぜんぶの文に戻す</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>記録</h2>
+      <div class="stats" id="stats"></div>
+      <h3 style="margin-top:20px;font-size:14px">定着の段階</h3>
+      <div class="boxes" id="boxes"></div>
+      <p class="caveat">1日後 → 3日後 → 7日後 → 16日後 → 35日後。正解すると1段上がり、まちがえると1段目に戻ります。</p>
+      <div class="row" style="margin-top:16px">
+        <button class="btn ghost" id="reset-btn">記録を消す</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ 根拠 ══ -->
+  <section class="view" id="view-why" role="tabpanel" aria-labelledby="tab-why" hidden>
+    <div class="card">
+      <h2>何を根拠に、こう作ったか</h2>
+      <p class="lede">書いてあるのは「その論文がこう報告している」ところまでです。どれも教室での研究なので、このアプリで同じ効果が出ると約束するものではありません。</p>
+      <ol class="refs">
+        <li>
+          <div class="cite">Norris, J. M., &amp; Ortega, L. (2000). Effectiveness of L2 instruction: A research synthesis and quantitative meta-analysis. <i>Language Learning, 50</i>(3), 417–528. <a href="https://doi.org/10.1111/0023-8333.00136">doi:10.1111/0023-8333.00136</a></div>
+          <div class="says">49件の研究をまとめ、明示的な指導（ルールをことばで示す）は、ただ言語に触れるだけ・暗示的な指導より効果が大きく、その効果は時間がたっても残ったと報告しています。</div>
+          <div class="uses"><b>このアプリでの扱い：</b>「見分けかた」の表で、助詞と役割の対応をはっきり文字で示しています。文をたくさん読ませて気づくのを待つ作りにはしていません。</div>
+          <div class="caveat">注：候補250件のうち49件しか入っていない点、分類のしかたへの批判があります。</div>
+        </li>
+        <li>
+          <div class="cite">Spada, N., &amp; Tomita, Y. (2010). Interactions between type of instruction and type of language feature: A meta-analysis. <i>Language Learning, 60</i>(2), 263–308. <a href="https://doi.org/10.1111/j.1467-9922.2010.00562.x">doi:10.1111/j.1467-9922.2010.00562.x</a></div>
+          <div class="says">41件をまとめ、明示的な指導のほうが効果が大きかったのは、単純な形式でも複雑な形式でも同じだったと報告しています。しかも、練習問題での正答だけでなく、自由に話す場面での使用にも効いていました。</div>
+          <div class="uses"><b>このアプリでの扱い：</b>助詞の見分けのような「単純な形式」でも、連体修飾節のような「複雑な形式」でも、同じようにルールを先に出しています。</div>
+        </li>
+        <li>
+          <div class="cite">Dörnyei, Z. (1995). On the teachability of communication strategies. <i>TESOL Quarterly, 29</i>(1), 55–85. <a href="https://doi.org/10.2307/3587805">doi:10.2307/3587805</a></div>
+          <div class="says">ハンガリーの高校生109名に6週間、3つの方略（話題を避ける／言い換えて説明する／つなぎのことばを使う）を訓練した実験。訓練群は、方略を使う<b>回数</b>も<b>質</b>も変わったと報告しています。言い換えは、生まれつきの才能ではなく練習で動くという根拠です。</div>
+          <div class="uses"><b>このアプリでの扱い：</b>「言い換える」タブそのもの。1回で正解を出させず、同じ内容を4段階で言い直させています。</div>
+          <div class="caveat">注：対象は英語学習者、期間は6週間。長期の効果までは示されていません。</div>
+        </li>
+        <li>
+          <div class="cite">Faucette, P. (2001). A pedagogical perspective on communication strategies: Benefits of training and an analysis of English language teaching materials. <i>Second Language Studies, 19</i>(2), 1–40. <a href="https://scholarspace.manoa.hawaii.edu/server/api/core/bitstreams/5bc6c370-faa8-423c-9e7d-026a3a149d3c/content">全文(PDF)</a></div>
+          <div class="says">数ある方略のうち、教える価値があるのは「近い語で代用する（approximation）」と「説明に開く（circumlocution）」の2つだと論じています。理由は、この2つだけが、黙りこむのではなく<b>外国語で何かを言わせる</b>方略だから。</div>
+          <div class="uses"><b>このアプリでの扱い：</b>「行きづまったときに使う手」をこの2つから並べ、話題を変える・黙るといった回避の方略は入れていません。</div>
+          <div class="caveat">注：訓練の効果については、小規模な研究をまとめたレビューです。</div>
+        </li>
+        <li>
+          <div class="cite">Kim, S. K., &amp; Webb, S. (2022). The effects of spaced practice on second language learning: A meta-analysis. <i>Language Learning, 72</i>(1), 269–319. <a href="https://doi.org/10.1111/lang.12479">doi:10.1111/lang.12479</a></div>
+          <div class="says">48の実験・参加者3,411名・98の効果量をまとめ、間隔をあけた練習は中〜大の効果があったと報告しています。さらに、<b>すぐあとのテストでは間隔の長短で差がないのに、日をおいたテストでは長い間隔のほうが強かった</b>こと。</div>
+          <div class="uses"><b>このアプリでの扱い：</b>「復習」タブ。できた文ほど間隔を広げ（1日→3日→7日→16日→35日）、まちがえた文だけ翌日に戻します。</div>
+        </li>
+        <li>
+          <div class="cite">Roediger, H. L., &amp; Karpicke, J. D. (2006). Test-enhanced learning: Taking memory tests improves long-term retention. <i>Psychological Science, 17</i>(3), 249–255. <a href="https://doi.org/10.1111/j.1467-9280.2006.01693.x">doi:10.1111/j.1467-9280.2006.01693.x</a></div>
+          <div class="says">答えを見てから覚えるより、先に<b>思い出そうとする</b>ほうが、あとのテストで残ったという古典的な研究。</div>
+          <div class="uses"><b>このアプリでの扱い：</b>解説を先に出しません。文節に自分でラベルを置いてから答え合わせ。言い換えも、自分の文を書くまで見本が開きません。「とばす」を押せば見本は見られますが、記録には残しません。</div>
+        </li>
+        <li>
+          <div class="cite">Mikami, A. (1960).『象は鼻が長い』くろしお出版 ／ および日本語学習者の「は」「が」習得研究（例：<a href="https://scholarspace.manoa.hawaii.edu/items/ae737c65-7da2-4be3-be20-cd6ab6da057f/full">Predictive functions of WA and GA in L1 and L2 Japanese</a>）</div>
+          <div class="says">日本語の「は」は主語ではなく<b>主題</b>を示すという分析。学習者研究のほうでは、英語話者が「は」を英語の主語に、「が」をそのまま主語に結びつけてしまう傾向が観察されています。</div>
+          <div class="uses"><b>このアプリでの扱い：</b>「主題」と「主語」をはじめから別の色で分けています。「明日は遅番で入れません」で主語が1つもないことが見えると、英語にするとき <i>I</i> を自分で足す必要があるとわかる。日本語の分解と英語への言い換えが、ここでつながります。</div>
+          <div class="caveat">注：学校文法では「は」のついた部分も主語と呼ぶことがあります。このアプリは英語に渡すことを目的に、あえて分けています。</div>
+        </li>
+      </ol>
+      <footer>
+        リンク先が有料の場合があります。DOI から各大学図書館で読めることがあります。<br>
+        このアプリの中身（例文・見本の英語）は、上の研究の設計方針に沿って書き下ろしたもので、論文から引用したものではありません。
+      </footer>
+    </div>
+  </section>
+
+</main>
+
+<script>
+/* ══════════ 例文（文節ごとの役割つき） ══════════ */
+const GRAMMAR = [
+{id:"g01",lv:1,c:[
+ {t:"犬が",r:"主語",p:"名詞「犬」＋格助詞「が」",n:"「走る」のはだれか。「が」は主語の目印。"},
+ {t:"走る",r:"述語",p:"動詞",n:"文末の動詞。「どうする」にあたる。"}],
+ tip:"まず文末を見る。日本語の述語はほとんど文末にある。述語が決まったら「だれが？」と聞く。そこで出てくるのが主語。"},
+
+{id:"g02",lv:1,c:[
+ {t:"妹は",r:"主題",p:"名詞＋係助詞「は」",n:"「妹について言えば」。この文では主題が主語も兼ねている。"},
+ {t:"中学生だ",r:"述語",p:"名詞「中学生」＋助動詞「だ」",n:"述語は動詞とはかぎらない。「何だ」も述語。"}],
+ tip:"「中学生」という単語の品詞は名詞。でも文の中での役割は述語。単語の種類と、文の中の役割は別の物差しで測る。"},
+
+{id:"g03",lv:1,c:[
+ {t:"私は",r:"主題",p:"代名詞＋係助詞「は」",n:"「私について言えば」。食べた人でもあるので、主語も兼ねている。"},
+ {t:"弁当を",r:"目的語",p:"名詞＋格助詞「を」",n:"「何を食べた？」の答え。「を」は目的語の目印。"},
+ {t:"食べた",r:"述語",p:"動詞「食べる」＋助動詞「た」",n:""}],
+ tip:"「弁当」はいつでも名詞。でも「弁当を食べた」では目的語、「弁当がある」では主語になる。品詞は変わらず、役割だけが変わる。"},
+
+{id:"g04",lv:1,c:[
+ {t:"今日は",r:"主題",p:"名詞＋係助詞「は」",n:"時を表す語に「は」がついた形。"},
+ {t:"とても",r:"修飾語",p:"副詞",n:"「寒い」の程度を説明している。"},
+ {t:"寒い",r:"述語",p:"形容詞",n:"「どんなだ」も述語になる。"}],
+ tip:"副詞はほぼいつも修飾語になる。品詞と役割が一対一で対応する、めずらしい例。迷ったら、副詞は修飾語でよい。"},
+
+{id:"g05",lv:1,c:[
+ {t:"田中さんが",r:"主語",p:"名詞＋格助詞「が」",n:"コピーする人。"},
+ {t:"資料を",r:"目的語",p:"名詞＋格助詞「を」",n:"コピーされるもの。"},
+ {t:"コピーする",r:"述語",p:"名詞「コピー」＋動詞「する」",n:"いわゆるサ変動詞。"}],
+ tip:"〈が・を・述語〉がそろった文は、英語の SVO にそのまま載る。Tanaka copies the documents. こういう文だけなら英語は楽。問題はここから先。"},
+
+{id:"g06",lv:2,omit:true,omitNote:"主語がない。入れないのは「私」だが、文のどこにも書かれていない。",c:[
+ {t:"明日は",r:"主題",p:"名詞＋係助詞「は」",n:"「は」がついているが主語ではない。明日が働くわけではない。"},
+ {t:"遅番で",r:"修飾語",p:"名詞＋格助詞「で」",n:"どういう形で＝「遅番という勤務で」。"},
+ {t:"入れません",r:"述語",p:"動詞「入れる」＋助動詞「ません」",n:""}],
+ tip:"この文に主語は1つもない。英語にするには I を自分で足すしかない → I can't work the late shift tomorrow. 日本語が英語に渡しにくくなる原因の、かなりの部分がこれ。"},
+
+{id:"g07",lv:2,omit:true,omitNote:"主語「私は」が省略。「〜てもらった」の形が、受け手は話し手だと示している。",c:[
+ {t:"店長に",r:"修飾語",p:"名詞＋格助詞「に」",n:"だれに。相手を表す。"},
+ {t:"シフトを",r:"目的語",p:"名詞＋格助詞「を」",n:""},
+ {t:"代わってもらった",r:"述語",p:"動詞＋補助動詞「もらう」＋助動詞「た」",n:"「〜てもらう」は、自分が受け手であることを示す。"}],
+ tip:"「〜てもらう／〜てくれる」は、主語を書かなくても誰が誰にしたかを示せる日本語の装置。英語にこの装置はないので、人を全部並べる：I got my manager to cover my shift."},
+
+{id:"g08",lv:2,c:[
+ {t:"象は",r:"主題",p:"名詞＋係助詞「は」",n:"「象について言えば」。長いのは象ではない。"},
+ {t:"鼻が",r:"主語",p:"名詞＋格助詞「が」",n:"「長い」のは鼻。述語の主語はこちら。"},
+ {t:"長い",r:"述語",p:"形容詞",n:""}],
+ tip:"主題と主語が別々にある文。「は＝主題」「が＝主語」で分けておけば迷わない。英語に主題の枠はないので、組み替えるしかない：An elephant has a long nose."},
+
+{id:"g09",lv:2,c:[
+ {t:"私は",r:"主題",p:"代名詞＋係助詞「は」",n:""},
+ {t:"英語が",r:"主語",p:"名詞＋格助詞「が」",n:"「を」ではなく「が」。可能・好き嫌い・上手下手の対象は「が」で示す。"},
+ {t:"話せない",r:"述語",p:"動詞「話せる」＋助動詞「ない」",n:""}],
+ tip:"「英語が」の「が」は、英語にすると主語ではなく目的語になる：I can't speak English. 「が＝主語だから English が主語」とやると文が壊れる。助詞と英語の役割は一対一ではない。"},
+
+{id:"g10",lv:2,c:[
+ {t:"母が",r:"主語",p:"名詞＋格助詞「が」",n:"「作った」に対する主語。文全体の主語ではない。"},
+ {t:"作った",r:"修飾語",p:"動詞＋助動詞「た」",n:"形は述語と同じだが、「料理」を説明している連体修飾語。"},
+ {t:"料理は",r:"主題",p:"名詞＋係助詞「は」",n:""},
+ {t:"おいしい",r:"述語",p:"形容詞",n:"文全体の述語。"}],
+ tip:"述語の形をした語が2つある文。文末にあるほうが文全体の述語で、途中のほうはうしろの名詞にくっついて修飾語になる。英語の関係詞節にあたる：The food my mother made is delicious."},
+
+{id:"g11",lv:2,c:[
+ {t:"雨が",r:"主語",p:"名詞＋格助詞「が」",n:"「降った」に対する主語。"},
+ {t:"降ったので",r:"接続語",p:"動詞＋助動詞＋接続助詞「ので」",n:"「ので」で理由を示して、うしろにつなぐ。"},
+ {t:"試合は",r:"主題",p:"名詞＋係助詞「は」",n:""},
+ {t:"中止になった",r:"述語",p:"名詞＋動詞「なる」＋助動詞「た」",n:""}],
+ tip:"「ので・から・けれど・が」は接続助詞。これがつくと、その文節は接続語になり、文が2つぶんの内容を持つ。英語では because / so で2つの節に割る。"},
+
+{id:"g12",lv:3,c:[
+ {t:"この書類は",r:"主題",p:"連体詞「この」＋名詞＋係助詞「は」",n:"確認される側。主語ではない。"},
+ {t:"部長が",r:"主語",p:"名詞＋格助詞「が」",n:"確認する人。"},
+ {t:"午前中に",r:"修飾語",p:"名詞＋格助詞「に」",n:"いつ。"},
+ {t:"確認します",r:"述語",p:"名詞＋動詞「する」＋助動詞「ます」",n:""}],
+ tip:"主題＝話の対象（書類）、主語＝動作をする人（部長）。日本語はこの2つを並べられる。英語でこの順を保つなら受動態、能動態にするなら順を入れ替える。主題の置きかたが、英語の態の選択につながる。"},
+
+{id:"g13",lv:3,omit:true,omitNote:"主語は「あなたは」。依頼文では、する人が書かれないのがふつう。",c:[
+ {t:"ここに",r:"修飾語",p:"名詞＋格助詞「に」",n:"「置いてある」の場所。"},
+ {t:"置いてある",r:"修飾語",p:"動詞＋補助動詞「ある」",n:"「箱」を説明する連体修飾語。"},
+ {t:"箱は",r:"主題",p:"名詞＋係助詞「は」",n:""},
+ {t:"捨てないでください",r:"述語",p:"動詞＋助動詞＋補助動詞",n:""}],
+ tip:"依頼・命令では主語がほぼ必ず消える。英語の命令文も主語を書かないので、ここは珍しく対応する：Please don't throw away the box sitting here."},
+
+{id:"g14",lv:3,c:[
+ {t:"私が",r:"主語",p:"代名詞＋格助詞「が」",n:"「着いた」に対する主語。"},
+ {t:"着いたとき",r:"修飾語",p:"動詞＋助動詞＋名詞「とき」",n:"「いつ」を表すかたまり。形は述語でも、役割は修飾語。"},
+ {t:"店は",r:"主題",p:"名詞＋係助詞「は」",n:""},
+ {t:"すでに",r:"修飾語",p:"副詞",n:""},
+ {t:"閉まっていた",r:"述語",p:"動詞＋補助動詞＋助動詞",n:""}],
+ tip:"「〜たとき」「〜た場合」は、述語の形＋名詞で、全体がひとつの修飾語になる。英語の when 節にあたる：When I got there, the shop was already closed."},
+
+{id:"g15",lv:3,c:[
+ {t:"明日までに",r:"修飾語",p:"名詞＋格助詞「まで」＋「に」",n:"期限。"},
+ {t:"終わらせるのは",r:"主題",p:"動詞＋準体助詞「の」＋係助詞「は」",n:"「の」が動詞を名詞のかたまりに変えている。"},
+ {t:"難しいです",r:"述語",p:"形容詞＋助動詞「です」",n:""}],
+ tip:"「の」をつけると、動詞のかたまりがそのまま主題や主語になれる。英語の動名詞・to不定詞にあたる：Finishing it by tomorrow would be difficult."},
+
+{id:"g16",lv:3,omit:true,omitNote:"主語がない。だれがどうするのかを言わないまま、状況だけを尋ねている。",c:[
+ {t:"昨日",r:"修飾語",p:"名詞",n:"助詞がつかないまま修飾語になることもある。"},
+ {t:"お願いした",r:"修飾語",p:"動詞＋助動詞「た」",n:"「件」を説明する連体修飾語。"},
+ {t:"件は",r:"主題",p:"名詞＋係助詞「は」",n:""},
+ {t:"どうなりましたか",r:"述語",p:"副詞＋動詞＋助動詞＋終助詞「か」",n:""}],
+ tip:"ビジネス日本語でいちばん英語にしにくい型。主語も動作主もないので、自分で決めるしかない：Any update on what I asked you about yesterday? だれを主語にするかで、丁寧さまで変わる。"},
+
+{id:"g17",lv:3,omit:true,omitNote:"早退する人（私）が書かれていない。「〜させていただく」の形が、それを示している。",c:[
+ {t:"熱が",r:"主語",p:"名詞＋格助詞「が」",n:"「ある」に対する主語。"},
+ {t:"あるので",r:"接続語",p:"動詞＋接続助詞「ので」",n:""},
+ {t:"早退させていただけませんか",r:"述語",p:"動詞＋助動詞＋補助動詞＋終助詞",n:"「〜させていただく」は許可を願う形。"}],
+ tip:"文中に主語はあるが（熱が）、それは「ある」の主語で、早退する人ではない。主語が1つあるからと安心しない。述語ごとに「だれが？」を聞き直す。"},
+
+{id:"g18",lv:3,c:[
+ {t:"この仕事は",r:"主題",p:"連体詞＋名詞＋係助詞「は」",n:""},
+ {t:"思ったより",r:"修飾語",p:"動詞＋助動詞＋格助詞「より」",n:"比較の基準。"},
+ {t:"時間が",r:"主語",p:"名詞＋格助詞「が」",n:"「かかる」のは時間。"},
+ {t:"かかります",r:"述語",p:"動詞＋助動詞「ます」",n:""}],
+ tip:"主題（この仕事）と主語（時間）が別。英語ではどちらを主語にするかを選ぶ：This job takes longer than I expected. 主題を英語の主語に持ち上げるのが、いちばん自然になることが多い。"}
+];
+
+/* ══════════ 言い換えのお題 ══════════ */
+const P_STEPS = ["分解","やさしく","説明","英語"];
+const PARA = [
+{id:"p01",topic:"遅番で入れない",scene:"バイト先の店長に、明日のシフトを断る",steps:[
+ {q:"主語がありません。だれが・いつ・なにを・どうする のかたちに書き直してください。",model:["私は、明日の遅番のシフトに入ることができません。"],check:["主語の「私は」を自分で足した","「入れない」を「入ることができない」とほどいた","「いつの」遅番かを足した"]},
+ {q:"「遅番」「シフトに入る」を使わずに、中学生にもわかる日本語で。",model:["私は、明日の夕方から夜までの時間には働けません。"],check:["業界語（遅番・シフト）を使わずに言えた","一文が短くなった"]},
+ {q:"キーワードを「それは何か」の説明にひらく。遅番とは？ 入れないとは？",model:["遅番＝夕方ごろに始まって、店が閉まるまでの勤務。","入れない＝その時間に働くことができない。予定が合わない。"],check:["知らない人にも通じる説明になった"]},
+ {q:"ここまでを材料にして英語へ。1つ書けたら、言い方を変えてもう1つ。",model:["I can't work the late shift tomorrow.","I'm not available for the evening shift tomorrow.","Tomorrow I can only work earlier in the day."],check:["主語 I を置いた","can't / not available など述語を決められた","2つめの言い方も書いた"]}],
+ tech:["<b>近い語で代用</b>：遅番 → the late shift","<b>組み立て直す</b>：入れない → I'm not available（「入る」という動詞を捨てる）"]},
+
+{id:"p02",topic:"シフトを代わってもらえませんか",scene:"同僚に交代をたのむ",steps:[
+ {q:"たのむ人とたのまれる人が両方消えています。だれがだれに何をするのか、全部書き出してください。",model:["私は、あなたに、私のシフトを代わってほしいと思っています。お願いできませんか。"],check:["たのむ人（私）とたのまれる人（あなた）の両方を書いた","「〜てもらう」をほどいて、だれが働くのかを出した"]},
+ {q:"「シフトを代わってもらう」を使わずに、やさしい日本語で。",model:["あなたが、私の代わりにその日働いてくれませんか。"],check:["慣用的な言い方を使わずに言えた","働くのがだれかがはっきりした"]},
+ {q:"「シフトを代わる」とは、具体的にどういう動作か。",model:["シフトを代わる＝決まっている自分の勤務日を、別の人に働いてもらうこと。"],check:["動作として説明できた"]},
+ {q:"英語へ。依頼の形にするのを忘れずに。",model:["Could you cover my shift on Friday?","Would you be able to swap shifts with me?","Is there any chance you could work for me on Friday?"],check:["Could you / Would you で依頼の形にした","cover か swap か、どちらの意味かを決めた"]}],
+ tech:["<b>組み立て直す</b>：「〜てもらえませんか」→ Could you 〜?（日本語の受け手視点を、英語の依頼文に替える）","<b>近い語で代用</b>：代わる → cover / swap"]},
+
+{id:"p03",topic:"体調が優れないので早退させてください",scene:"上司に早退を願い出る",steps:[
+ {q:"だれが・どうなっていて・何をしたいのか。省略されている主語を足して書き直してください。",model:["私は体調がよくないので、今日は早く帰りたいです。許可をいただけませんか。"],check:["主語「私は」を足した","「優れない」を「よくない」に直した","許可をもらう文だと分かる形にした"]},
+ {q:"かたい言い方をぜんぶ、ふだんのことばに。",model:["気分が悪いので、今日は早く帰らせてください。"],check:["「体調が優れない」をやさしい語にした"]},
+ {q:"「体調が優れない」「早退」を、それぞれ説明文に。",model:["体調が優れない＝熱や頭痛などで、ふだんどおり働けない状態。","早退＝終業時刻より前に帰ること。"],check:["状態や動作として説明できた"]},
+ {q:"英語へ。1文に詰めこまなくていい。",model:["I'm not feeling well. Could I go home early today?","I'm feeling sick — would it be OK to leave early?","I'd like to go home early today. I'm not well."],check:["2文に割った","not feeling well で体調を言えた"]}],
+ tech:["<b>2文に割る</b>：理由の文＋依頼の文に分ける","<b>近い語で代用</b>：体調が優れない → not feeling well"]},
+
+{id:"p04",topic:"お世話になっております",scene:"取引先へのメールの書き出し",steps:[
+ {q:"だれがだれに、何を言っているのか。中身を日本語で説明してください。",model:["私たちは、いつもあなたの会社と取引をさせてもらっていて、ありがたく思っています。"],check:["だれがだれに言っているのかを出した","あいさつの中身（感謝）を言語化した"]},
+ {q:"決まり文句をやめて、ふつうの一文に。",model:["いつもありがとうございます。"],check:["決まり文句をふつうの感謝の文に戻せた"]},
+ {q:"この表現は、何を伝えるためにあるのか。",model:["訳すべき内容はほとんどなく、「これからメールの本題に入ります」という合図のあいさつ。"],check:["中身のないあいさつだと見抜けた"]},
+ {q:"英語へ。訳そうとせず、英語のメールの同じ位置に来るものを置いてください。",model:["Hi Tanaka-san,","Dear Mr. Tanaka,","Thank you for your continued support.","I hope you're doing well."],check:["訳そうとせず、英語の書き出しに置きかえた"]}],
+ tech:["<b>置きかえる</b>：訳せないあいさつは、相手の言語の同じ位置にあるあいさつに差しかえる","<b>捨てる判断</b>：訳さなくても困らない語を見分ける"]},
+
+{id:"p05",topic:"よろしくお願いします",scene:"依頼メールの結び／初対面／会議の終わり",steps:[
+ {q:"この場面では、何を頼んでいるのか。具体的に書いてください。",model:["私は、あなたにこの件を進めてもらえるよう頼んでいます。引き受けてくれるとうれしいです。"],check:["何を頼んでいるのかを具体化した"]},
+ {q:"中身のある日本語の文に戻してください。",model:["この件、お願いします。やってもらえると助かります。"],check:["中身のある文に戻せた"]},
+ {q:"この表現は、場面によって中身が変わります。どの場面の「よろしく」か決めてください。",model:["①依頼の念押し ②初対面のあいさつ ③メールや会議の結びの決まり文句。この3つは別物。"],check:["どの場面の「よろしく」かを決めた"]},
+ {q:"決めた場面に合う英語を選んでください。1つの日本語に1つの英語を対応させないこと。",model:["Thanks in advance.（依頼の念押し）","Nice to meet you.（初対面）","Best regards,（結び）"],check:["場面ごとに違う英語を選べた"]}],
+ tech:["<b>場面で割る</b>：1つの日本語に1つの英語を対応させない","<b>置きかえる</b>：結びは結びの決まり文句に差しかえる"]},
+
+{id:"p06",topic:"微妙です",scene:"誘いや提案への返事をにごす",steps:[
+ {q:"「よくない」という評価と、「はっきり言わない」という態度に分けて書いてください。",model:["私は、それがよいとは思っていません。でも、はっきり断るのは避けたいと思っています。"],check:["評価と態度に分けられた"]},
+ {q:"評価のほうだけを、ふつうのことばで。",model:["あまりよくないと思います。"],check:["「微妙」をふつうの評価のことばにした"]},
+ {q:"この語は、なぜ「悪い」と言わずに使われるのか。",model:["微妙＝「悪い」と言い切らずに、よくないことを伝える言い方。はっきり否定していないのは、わざと。"],check:["ぼかすのが目的だと見抜けた"]},
+ {q:"英語へ。言い切らない言い方を選んでください。",model:["I'm not sure about that.","It's not great, honestly.","Hmm, maybe not."],check:["言い切らない英語を選べた","not sure / not great で遠回しにできた"]}],
+ tech:["<b>上位語に上げる</b>：微妙 → not sure（細かさを捨てる）","<b>近い語で代用</b>：微妙 → not great"]},
+
+{id:"p07",topic:"ちょっと厳しいです",scene:"無理な依頼を断る",steps:[
+ {q:"「厳しい」は、ここでは何を意味しているか。主語を足して書き直してください。",model:["私は、そのお願いを引き受けることができません。できない理由があります。"],check:["「厳しい」が「できない」の意味だと見抜けた","主語「私は」を足した"]},
+ {q:"遠回しをやめて、はっきりした一文に。",model:["それはできません。"],check:["遠回しの表現を、はっきりした文に直せた"]},
+ {q:"「ちょっと厳しい」は、程度の話か、拒否か。",model:["ちょっと厳しい＝「無理」のやわらかい言い方。「少し難しい」ではなく、ほぼ「できない」。"],check:["程度ではなく拒否だと分かった"]},
+ {q:"英語へ。拒否の意味を落とさずに、やわらげてください。",model:["I'm afraid that won't be possible.","That's going to be difficult for me.","Sorry, I don't think I can do that."],check:["I'm afraid / Sorry でやわらげた","can't の意味を落とさなかった"]}],
+ tech:["<b>組み立て直す</b>：「厳しい」という形容詞を捨て、won't be possible / can't で言う","<b>やわらげ語を足す</b>：I'm afraid, Sorry が日本語の「ちょっと」の役を引き受ける"]},
+
+{id:"p08",topic:"手が空いたら手伝います",scene:"忙しい同僚に声をかける",steps:[
+ {q:"2つの出来事に分けて、主語を足して書いてください。",model:["私は今、自分の仕事をしています。それが終わったら、あなたの仕事を手伝います。"],check:["2つの出来事（終わる→手伝う）に分けた","主語「私は」を足した"]},
+ {q:"「手が空く」を使わずに言ってください。",model:["自分の仕事が終わったら、手伝います。"],check:["慣用句を使わずに言えた"]},
+ {q:"「手が空く」とは、どういう状態か。",model:["手が空く＝自分の作業が終わって、ほかのことをする余裕ができること。"],check:["慣用句を状態の説明にひらけた"]},
+ {q:"英語へ。「終わったら」の順番を示すことばを入れてください。",model:["I'll help you once I'm done with this.","Let me finish this first, then I'll give you a hand.","I'll come help as soon as I'm free."],check:["once / as soon as で順番を示した","free / done で「手が空く」を言えた"]}],
+ tech:["<b>説明に開く</b>：手が空く → when I'm free / when I'm done","<b>近い語で代用</b>：手伝う → give you a hand"]},
+
+{id:"p09",topic:"把握しました",scene:"指示を受けて返事をする",steps:[
+ {q:"だれが、何を、どうしたのか。",model:["私は、あなたが言ったことを理解しました。"],check:["主語「私は」と、理解した対象を足した"]},
+ {q:"かたい語をふつうの語に。",model:["わかりました。"],check:["かたい語をふつうの語にした"]},
+ {q:"「わかりました」との違いはどこにあるか。",model:["把握する＝内容を理解して、頭に入れた状態になること。「了解」より少しかたく、仕事で使う言い方。"],check:["かたさの差を言語化できた"]},
+ {q:"英語へ。相手が上司か同僚かで、かたさを変えてください。",model:["Understood.（上司に）","Got it.（同僚に）","Thanks — I've got the picture."],check:["かたさの違う言い方を複数出した"]}],
+ tech:["<b>上位語に上げる</b>：把握する → understand（かたさの差はいったん捨てる）","<b>かたさを選び直す</b>：相手によって Understood / Got it を使い分ける"]},
+
+{id:"p10",topic:"目処が立たない",scene:"進捗を聞かれて、答えられないとき",steps:[
+ {q:"「目処」が何の話なのかを特定して、主語つきの文に。",model:["私は、この仕事がいつ終わるのかを、今は言うことができません。"],check:["主語「私は」を足した","「目処」が「終わる時期」だと見抜けた"]},
+ {q:"慣用句を使わずに言ってください。",model:["いつ終わるか、まだわかりません。"],check:["慣用句を使わずに言えた"]},
+ {q:"「目処が立たない」を説明文に。",model:["目処が立たない＝見通しが立たない。終わる時期を予想できる材料が、まだない。"],check:["「いつ」の話だと特定できた"]},
+ {q:"英語へ。「まだ」を落とさないように。",model:["I can't say when it'll be done yet.","There's no clear timeline at this point.","I don't have an ETA for you yet."],check:["when / timeline で「目処」を言い換えた","yet / at this point で「まだ」を出した"]}],
+ tech:["<b>組み立て直す</b>：「目処が立たない」→ I can't say when（名詞を捨てて動詞で言う）","<b>説明に開く</b>：目処 → a clear timeline"]},
+
+{id:"p11",topic:"融通がきく",scene:"人や職場のきまりを説明する",steps:[
+ {q:"だれが、だれに、どう合わせるのか。",model:["その人は、決まりどおりでなくても、こちらの都合に合わせて動いてくれます。"],check:["だれが・だれに合わせるのかを出した"]},
+ {q:"慣用句を使わずに言ってください。",model:["その人は、こちらの都合に合わせてくれます。"],check:["慣用句を使わずに言えた"]},
+ {q:"人の話か、きまりの話か。どちらにも使える語です。",model:["融通がきく＝状況に合わせて、やり方や時間を変えられること。人にも制度にも使う。"],check:["人の話かきまりの話かを決めた"]},
+ {q:"英語へ。1語でほぼ足りる語があります。",model:["She's pretty flexible about it.","They can work around your schedule.","The rules aren't that strict there."],check:["flexible にたどりつけた","人の話かきまりの話かで言い方を変えた"]}],
+ tech:["<b>近い語で代用</b>：融通がきく → flexible（この1語でほぼ足りる）","<b>組み立て直す</b>：きまりの話なら the rules aren't strict と主語ごと替える"]},
+
+{id:"p12",topic:"もったいない",scene:"捨てようとしている人に言う",steps:[
+ {q:"どんな判断があって、そう感じているのか。2つに分けて書いてください。",model:["私は、それがまだ使えると思っています。だから、捨ててしまうのは惜しいと感じています。"],check:["「まだ使える」という判断を取り出した"]},
+ {q:"「もったいない」を使わずに言ってください。",model:["まだ使えるのに、捨てるのは惜しいです。"],check:["「もったいない」を使わずに言えた"]},
+ {q:"何が無駄になるのか。対象を決めてください。",model:["もったいない＝価値のあるものが、使われないまま無駄になること。もの・お金・時間・才能にも使う。"],check:["何に対して言っているかを決めた"]},
+ {q:"英語へ。評価だけだと通じにくいので、根拠も足してください。",model:["That's such a waste.","Don't throw it out — it still works.","You could still use that."],check:["waste で言えた","「まだ使える」を足して誤解を防いだ"]}],
+ tech:["<b>近い語で代用</b>：もったいない → a waste","<b>2文に割る</b>：評価（a waste）＋根拠（it still works）に分ける"]},
+
+{id:"p13",topic:"検討させてください",scene:"その場で決められないとき",steps:[
+ {q:"「今は決めない」「あとで答える」の2つに分けて書いてください。",model:["私は今は決められません。持ち帰って考えて、あとで返事をします。"],check:["2つに分けられた","主語「私は」を足した"]},
+ {q:"かたい語をふつうの語に。",model:["少し考えてから、お返事します。"],check:["かたい語をふつうの語にした"]},
+ {q:"ひとりで考えるのか、社内で相談するのか。どちらの「検討」か決めてください。",model:["検討する＝調べたり相談したりしてから決めること。「考えます」より、組織として判断するニュアンスがある。"],check:["どちらの検討かを決めた"]},
+ {q:"英語へ。「あとで返事をする」を落とさないように。",model:["Let me think about it and get back to you.","I'd like to discuss this internally first.","Can I get back to you on that?"],check:["get back to you で「あとで返事」を言えた","社内相談なら internally を入れた"]}],
+ tech:["<b>2文に割る</b>：考える＋返事をする に分ける","<b>組み立て直す</b>：「検討」という名詞を捨てて think about / discuss で言う"]},
+
+{id:"p14",topic:"締め切りが押している",scene:"遅れている状況をチームに伝える",steps:[
+ {q:"何が遅れているのか。それを主語に立てて書いてください。",model:["この仕事は予定より遅れていて、締め切りまでの時間が、もうあまりありません。"],check:["何が遅れているのかを主語に立てた","「押している」が「遅れている」だと見抜けた"]},
+ {q:"慣用句を使わずに言ってください。",model:["予定より遅れていて、締め切りまで時間がありません。"],check:["慣用句を使わずに言えた"]},
+ {q:"「押している」とは、何がどうずれているのか。",model:["押している＝予定の時間から、うしろにずれていること。進行・会議・納期などに使う。"],check:["「時間のずれ」の話だと特定できた"]},
+ {q:"英語へ。主語を何にするか決めてください。",model:["We're running behind on the deadline.","We're cutting it close.","There isn't much time left before it's due."],check:["running behind で遅れを言えた","we / there is で主語を決められた"]}],
+ tech:["<b>近い語で代用</b>：押している → running behind","<b>組み立て直す</b>：主語を「締め切り」から we / there に替えると楽になる"]}
+];
+
+/* ══════════ 状態 ══════════ */
+const ROLES = ["述語","主題","主語","目的語","修飾語","接続語"];
+const LV = {1:"やさしい",2:"ふつう",3:"むずかしい"};
+const INTERVALS = [1,3,7,16,35];
+const KEY = "bunpo-kaibou-v1";
+
+let S = {
+  tab:"learn",
+  brush:"述語",
+  gFilter:"all", gPos:0, gAssign:{}, gOmit:false, gChecked:false, gHint:0,
+  pPos:0, pStep:0, pText:{}, pShown:{}, pTick:{},
+  srs:{}, log:{seen:[], perfect:0, tried:0, paraDone:[]},
+  resetArm:false
+};
+
+function todayStr(d){ const t = d||new Date(); return new Date(t.getTime()-t.getTimezoneOffset()*6e4).toISOString().slice(0,10); }
+function addDays(n){ const t=new Date(); t.setDate(t.getDate()+n); return todayStr(t); }
+
+function save(){
+  try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){}
+  try{ window.claude?.hot?.snapshot(()=>S); }catch(e){}
+}
+function load(hotData){
+  let base = null;
+  if(hotData && hotData.tab) base = hotData;
+  if(!base){ try{ const raw = localStorage.getItem(KEY); if(raw) base = JSON.parse(raw); }catch(e){} }
+  if(base) S = Object.assign(S, base, {log:Object.assign(S.log, base.log||{})});
+}
+
+/* ══════════ 共通 ══════════ */
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function switchTab(name){
+  S.tab = name; save();
+  ["learn","say","review","why"].forEach(n=>{
+    $("tab-"+n).setAttribute("aria-selected", String(n===name));
+    $("view-"+n).hidden = (n!==name);
+  });
+  if(name==="review") renderReview();
+  window.scrollTo({top:0, behavior:"instant"});
+}
+
+/* ══════════ 文を分解する ══════════ */
+function gQueue(){
+  if(S.gFilter==="due"){
+    const t = todayStr();
+    const q = GRAMMAR.map((g,i)=>i).filter(i=>{ const e=S.srs[GRAMMAR[i].id]; return e && e.due<=t; });
+    if(q.length) return q;
+    S.gFilter="all";
+  }
+  return GRAMMAR.map((g,i)=>i);
+}
+function gItem(){ const q=gQueue(); return GRAMMAR[q[Math.min(S.gPos,q.length-1)]]; }
+
+function renderBrushes(){
+  $("brushes").innerHTML = ROLES.map(r=>
+    `<button class="rb" data-role="${r}" aria-pressed="${S.brush===r}"><span class="swatch"></span>${r}</button>`
+  ).join("");
+}
+
+function renderGrammar(){
+  const it = gItem(), q = gQueue();
+  $("g-progress").textContent = `${Math.min(S.gPos,q.length-1)+1} / ${q.length}`;
+  $("g-level").textContent = LV[it.lv];
+  $("g-mode-note").textContent = S.gFilter==="due" ? "復習中" : "ぜんぶの文";
+
+  $("sentence").innerHTML = it.c.map((c,i)=>{
+    const set = S.gAssign[i] || "";
+    const judge = S.gChecked ? (set===c.r?"ok":"ng") : "";
+    const mark = S.gChecked ? (set===c.r ? "✓" : "→ "+c.r) : "";
+    return `<button class="chunk" data-i="${i}" ${set?`data-set="${set}"`:""} ${judge?`data-judge="${judge}"`:""}>
+      <span class="lab">${esc(set)}</span>
+      <span class="tx">${esc(c.t)}</span>
+      <span class="mark">${esc(mark)}</span>
+    </button>`;
+  }).join("");
+
+  const ob = $("omit-btn");
+  ob.setAttribute("aria-pressed", String(!!S.gOmit));
+  ob.querySelector("span").textContent = S.gChecked
+    ? (it.omit ? (S.gOmit?"主語が省略されている ✓":"主語が省略されている → そのとおり") : (S.gOmit?"主語が省略されている → この文には主語がある":"主語が省略されている"))
+    : "主語が省略されている";
+
+  $("g-check").disabled = S.gChecked;
+  renderBrushes();
+  renderHint();
+  renderExplain();
+}
+
+function renderHint(){
+  const box = $("g-hintbox"), it = gItem();
+  if(!S.gHint || S.gChecked){ box.hidden = true; box.innerHTML=""; return; }
+  const counts = {};
+  it.c.forEach(c=>counts[c.r]=(counts[c.r]||0)+1);
+  const texts = [
+    "文末を見てください。「どうする・どんなだ・何だ」にあたる文節が述語です。述語を決めてから、残りに取りかかります。",
+    `この文は ${ROLES.filter(r=>counts[r]).map(r=>r+counts[r]).join("・")} でできています。` + (it.omit ? " そして、主語は省略されています。" : ""),
+    `述語は「${it.c.filter(c=>c.r==="述語").map(c=>c.t).join("」「")}」です。残りは、述語に「だれが？ なにを？ いつ・どこで？」と聞いて決めてください。`
+  ];
+  box.hidden = false;
+  box.innerHTML = texts.slice(0,S.gHint).map(t=>`<div class="tip">${t}</div>`).join("");
+}
+
+function renderExplain(){
+  const box = $("g-explain"), it = gItem();
+  if(!S.gChecked){ box.hidden = true; box.innerHTML=""; return; }
+  box.hidden = false;
+  box.innerHTML = `
+    <h3 style="font-size:14px;margin-bottom:6px">品詞（単語の種類）と 役割（文の中での働き）</h3>
+    <ul>${it.c.map(c=>`<li>
+      <span class="w">${esc(c.t)}</span>
+      <span><b>${esc(c.r)}</b><span class="pos">品詞：${esc(c.p)}</span>${c.n?`<span class="pos" style="color:var(--ink-2)">${esc(c.n)}</span>`:""}</span>
+    </li>`).join("")}</ul>
+    ${it.omit?`<div class="tip" style="border-left-color:var(--r-subj);background:color-mix(in srgb, var(--r-subj) 10%, transparent)"><strong>省略されている主語</strong><br>${esc(it.omitNote)}</div>`:""}
+    <div class="tip"><strong>この文のポイント</strong><br>${esc(it.tip)}</div>`;
+}
+
+function gCheck(){
+  const it = gItem();
+  let perfect = it.c.every((c,i)=>S.gAssign[i]===c.r) && (!!S.gOmit === !!it.omit);
+  S.gChecked = true;
+  if(!S.log.seen.includes(it.id)) S.log.seen.push(it.id);
+  S.log.tried++;
+  if(perfect) S.log.perfect++;
+  const prev = S.srs[it.id];
+  const box = perfect ? Math.min((prev?.box||0)+1, INTERVALS.length) : 1;
+  S.srs[it.id] = {box, due: addDays(INTERVALS[box-1])};
+  save(); renderGrammar(); renderDue();
+}
+
+function gNext(){
+  const q = gQueue();
+  S.gPos = (Math.min(S.gPos,q.length-1) + 1) % q.length;
+  S.gAssign = {}; S.gOmit = false; S.gChecked = false; S.gHint = 0;
+  S.brush = "述語";
+  save(); renderGrammar();
+  $("sentence").scrollIntoView({block:"center", behavior:"smooth"});
+}
+
+/* ══════════ 言い換える ══════════ */
+function pItem(){ return PARA[S.pPos % PARA.length]; }
+function pKey(){ return S.pPos+":"+S.pStep; }
+
+function renderPara(){
+  const it = pItem(), st = it.steps[S.pStep];
+  $("p-progress").textContent = `${S.pPos+1} / ${PARA.length}`;
+  $("p-scene").textContent = it.scene;
+  $("p-topic").textContent = "「"+it.topic+"」";
+  $("p-steps").innerHTML = P_STEPS.map((n,i)=>{
+    const state = i===S.pStep ? "now" : (S.pShown[S.pPos+":"+i] ? "done" : "");
+    return `<div class="st" data-state="${state}">${i+1}. ${n}</div>`;
+  }).join("");
+  $("p-prompt").textContent = st.q;
+  $("p-input").value = S.pText[pKey()] || "";
+  $("p-input").disabled = false;
+
+  const shown = S.pShown[pKey()];
+  $("p-reveal").hidden = !!shown;
+  $("p-skip").hidden = !!shown;
+
+  const box = $("p-answer");
+  if(!shown){ box.hidden = true; box.innerHTML = ""; return; }
+  box.hidden = false;
+  const last = S.pStep === it.steps.length-1;
+  box.innerHTML = `
+    <div class="model">
+      <div class="h">見本（これが正解というわけではなく、ひとつの通り道）</div>
+      ${st.model.map(m=>`<div class="a">${esc(m)}</div>`).join("")}
+      <div class="checklist">${st.check.map((c,i)=>{
+        const k = pKey()+":"+i;
+        return `<label><input type="checkbox" data-ck="${k}" ${S.pTick[k]?"checked":""}><span>${esc(c)}</span></label>`;
+      }).join("")}</div>
+    </div>
+    ${last?`<div class="tech"><b>このお題で使った手</b><ul style="margin:4px 0 0;padding-left:1.2em">${it.tech.map(t=>`<li>${t}</li>`).join("")}</ul></div>`:""}
+    <div class="row" style="margin-top:14px">
+      <button class="btn primary" id="p-advance">${last?"このお題を終わる →":"つぎのステップ ("+P_STEPS[S.pStep+1]+") →"}</button>
+      ${S.pStep>0?`<button class="btn ghost" id="p-back">← ひとつ戻る</button>`:""}
+    </div>`;
+  $("p-advance").addEventListener("click", ()=>{
+    if(last){
+      if(!S.log.paraDone.includes(it.id)) S.log.paraDone.push(it.id);
+      S.pPos = (S.pPos+1)%PARA.length; S.pStep = 0;
+    } else S.pStep++;
+    save(); renderPara();
+    $("p-topic").scrollIntoView({block:"center", behavior:"smooth"});
+  });
+  $("p-back")?.addEventListener("click", ()=>{ S.pStep--; save(); renderPara(); });
+}
+
+/* ══════════ 復習・記録 ══════════ */
+function dueCount(){
+  const t = todayStr();
+  return GRAMMAR.filter(g=>{ const e=S.srs[g.id]; return e && e.due<=t; }).length;
+}
+function renderDue(){
+  const n = dueCount(), el = $("due-count");
+  el.hidden = n===0; el.textContent = n || "";
+}
+function renderReview(){
+  const t = todayStr();
+  const due = GRAMMAR.filter(g=>{ const e=S.srs[g.id]; return e && e.due<=t; });
+  const later = GRAMMAR.filter(g=>{ const e=S.srs[g.id]; return e && e.due>t; })
+                       .sort((a,b)=>S.srs[a.id].due.localeCompare(S.srs[b.id].due)).slice(0,4);
+  $("due-list").innerHTML =
+    (due.length
+      ? due.map(g=>`<li><span>${esc(g.c.map(c=>c.t).join(""))}</span><span class="when">今日</span></li>`).join("")
+      : `<li class="empty">今日もどってくる文はありません。「ぜんぶの文に戻す」で先に進めます。</li>`)
+    + later.map(g=>`<li style="opacity:.55"><span>${esc(g.c.map(c=>c.t).join(""))}</span><span class="when">${S.srs[g.id].due.slice(5).replace("-","/")}</span></li>`).join("");
+  $("start-review").disabled = due.length===0;
+
+  const rate = S.log.tried ? Math.round(S.log.perfect/S.log.tried*100) : 0;
+  $("stats").innerHTML = [
+    [S.log.seen.length+" / "+GRAMMAR.length, "手をつけた文"],
+    [S.log.tried, "答え合わせの回数"],
+    [rate+"%", "ぜんぶ合っていた割合"],
+    [S.log.paraDone.length+" / "+PARA.length, "終えた言い換えのお題"]
+  ].map(([n,l])=>`<div class="stat"><div class="n">${esc(n)}</div><div class="l">${esc(l)}</div></div>`).join("");
+
+  const counts = [0,0,0,0,0];
+  Object.values(S.srs).forEach(e=>{ if(e.box>=1&&e.box<=5) counts[e.box-1]++; });
+  const max = Math.max(1,...counts);
+  $("boxes").innerHTML = counts.map((c,i)=>
+    `<div class="b"><div class="bar" style="height:${Math.round(c/max*60)+3}px"></div>${i+1}段<br><span style="font-variant-numeric:tabular-nums">${c}</span></div>`
+  ).join("");
+
+  $("reset-btn").textContent = S.resetArm ? "もう一度押すと消えます" : "記録を消す";
+}
+
+/* ══════════ 起動 ══════════ */
+function bind(){
+  ["learn","say","review","why"].forEach(n=>$("tab-"+n).addEventListener("click",()=>switchTab(n)));
+
+  $("brushes").addEventListener("click", e=>{
+    const b = e.target.closest(".rb"); if(!b) return;
+    S.brush = b.dataset.role; save(); renderBrushes();
+  });
+  $("sentence").addEventListener("click", e=>{
+    const ch = e.target.closest(".chunk"); if(!ch || S.gChecked) return;
+    const i = ch.dataset.i;
+    S.gAssign[i] = (S.gAssign[i]===S.brush) ? "" : S.brush;
+    save(); renderGrammar();
+  });
+  $("omit-btn").addEventListener("click", ()=>{ if(S.gChecked) return; S.gOmit=!S.gOmit; save(); renderGrammar(); });
+  $("g-check").addEventListener("click", gCheck);
+  $("g-next").addEventListener("click", gNext);
+  $("g-hint").addEventListener("click", ()=>{ if(S.gHint<3) S.gHint++; save(); renderHint(); });
+
+  $("p-input").addEventListener("input", e=>{ S.pText[pKey()] = e.target.value; save(); });
+  $("p-reveal").addEventListener("click", ()=>{ S.pShown[pKey()] = 1; save(); renderPara(); });
+  $("p-skip").addEventListener("click", ()=>{ S.pShown[pKey()] = 1; save(); renderPara(); });
+  $("p-next").addEventListener("click", ()=>{ S.pPos=(S.pPos+1)%PARA.length; S.pStep=0; save(); renderPara(); });
+  $("p-answer").addEventListener("change", e=>{
+    const k = e.target.dataset?.ck; if(!k) return;
+    S.pTick[k] = e.target.checked; save();
+  });
+
+  $("start-review").addEventListener("click", ()=>{ S.gFilter="due"; S.gPos=0; S.gAssign={}; S.gOmit=false; S.gChecked=false; S.gHint=0; save(); renderGrammar(); switchTab("learn"); });
+  $("review-all").addEventListener("click", ()=>{ S.gFilter="all"; save(); renderGrammar(); switchTab("learn"); });
+  $("reset-btn").addEventListener("click", ()=>{
+    if(!S.resetArm){ S.resetArm=true; renderReview(); setTimeout(()=>{S.resetArm=false; if(S.tab==="review") renderReview();}, 4000); return; }
+    S.srs={}; S.log={seen:[],perfect:0,tried:0,paraDone:[]}; S.pText={}; S.pShown={}; S.pTick={}; S.resetArm=false;
+    save(); renderReview(); renderDue(); renderGrammar();
+  });
+}
+
+function start(hotData){
+  load(hotData||{});
+  bind();
+  renderGrammar(); renderPara(); renderDue();
+  switchTab(S.tab||"learn");
+}
+if(window.claude?.hot?.ready) window.claude.hot.ready(start); else start({});
+</script>
+</body>
+</html>
